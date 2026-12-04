@@ -91,3 +91,5 @@ router.put("/complaints/:id/status", async (req, res) => {
 });
 
 module.exports = router;
+
+console.log('STAFF ROUTES FILE LOADED');

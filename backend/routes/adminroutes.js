@@ -1,14 +1,12 @@
 
 const express = require("express");
 const router = express.Router();
+
 console.log("ADMIN ROUTES FILE LOADED");
 
 const { protect, restrictTo } = require("../middleware/authmiddleware");
 const Complaint = require("../models/complaint");
 const User = require("../models/user");
-
-// Status values must match complaint.js
-const STATUSES = ["Pending", "Assigned", "In Progress", "Resolved"];
 
 router.use(protect, restrictTo("admin"));
 
@@ -33,28 +31,49 @@ router.get("/stats", async (req, res) => {
       User.countDocuments({ role: "people" })
     ]);
 
-    res.json({ total, pending, inProgress, resolved, staff, people });
+    return res.json({
+      total,
+      pending,
+      inProgress,
+      resolved,
+      staff,
+      people
+    });
 
   } catch (err) {
     console.error("Admin stats error:", err);
-    res.status(500).json({ message: "Could not load stats" });
+    return res.status(500).json({
+      message: "Could not load stats"
+    });
   }
 });
 
 // GET /api/admin/complaints
 router.get("/complaints", async (req, res) => {
   try {
+    const statusMap = {
+      pending: "Pending",
+      assigned: "Assigned",
+      "in-progress": "In Progress",
+      resolved: "Resolved"
+    };
+
     const filter = {};
 
     console.log("ADMIN FETCHING COMPLAINTS");
+    console.log("Selected status:", req.query.status);
     console.log("Database:", Complaint.db.name);
-    console.log(
-      "Total complaints:",
-      await Complaint.countDocuments()
-    );
 
-    if (req.query.status && statusMap[req.query.status]) {
-      filter.status = statusMap[req.query.status];
+    if (req.query.status) {
+      const backendStatus = statusMap[req.query.status];
+
+      if (!backendStatus) {
+        return res.status(400).json({
+          message: "Invalid status filter"
+        });
+      }
+
+      filter.status = backendStatus;
     }
 
     const complaints = await Complaint.find(filter)
@@ -62,11 +81,15 @@ router.get("/complaints", async (req, res) => {
       .populate("assignedTo", "name email")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(complaints);
+    console.log("Complaints found:", complaints.length);
+
+    return res.status(200).json(complaints);
 
   } catch (err) {
     console.error("Admin complaints error:", err);
-    res.status(500).json({ message: "Could not load complaints" });
+    return res.status(500).json({
+      message: "Could not load complaints"
+    });
   }
 });
 
@@ -75,13 +98,21 @@ router.patch("/complaints/:id/assign", async (req, res) => {
   try {
     const { staffId } = req.body;
 
+    if (!staffId) {
+      return res.status(400).json({
+        message: "Please select a staff member"
+      });
+    }
+
     const staff = await User.findOne({
       _id: staffId,
       role: "staff"
     });
 
     if (!staff) {
-      return res.status(400).json({ message: "Staff member not found" });
+      return res.status(400).json({
+        message: "Staff member not found"
+      });
     }
 
     const complaint = await Complaint.findByIdAndUpdate(
@@ -99,14 +130,18 @@ router.patch("/complaints/:id/assign", async (req, res) => {
       .populate("assignedTo", "name email");
 
     if (!complaint) {
-      return res.status(404).json({ message: "Complaint not found" });
+      return res.status(404).json({
+        message: "Complaint not found"
+      });
     }
 
-    res.json(complaint);
+    return res.json(complaint);
 
   } catch (err) {
     console.error("Assign complaint error:", err);
-    res.status(500).json({ message: "Could not assign complaint" });
+    return res.status(500).json({
+      message: "Could not assign complaint"
+    });
   }
 });
 
@@ -123,26 +158,35 @@ router.patch("/complaints/:id/status", async (req, res) => {
     };
 
     if (!statusMap[status]) {
-      return res.status(400).json({ message: "Invalid status" });
+      return res.status(400).json({
+        message: "Invalid status"
+      });
     }
 
     const complaint = await Complaint.findByIdAndUpdate(
       req.params.id,
       { status: statusMap[status] },
-      { new: true, runValidators: true }
+      {
+        new: true,
+        runValidators: true
+      }
     )
       .populate("user", "name email")
       .populate("assignedTo", "name email");
 
     if (!complaint) {
-      return res.status(404).json({ message: "Complaint not found" });
+      return res.status(404).json({
+        message: "Complaint not found"
+      });
     }
 
-    res.json(complaint);
+    return res.json(complaint);
 
   } catch (err) {
     console.error("Update complaint status error:", err);
-    res.status(500).json({ message: "Could not update status" });
+    return res.status(500).json({
+      message: "Could not update status"
+    });
   }
 });
 
@@ -152,14 +196,20 @@ router.delete("/complaints/:id", async (req, res) => {
     const complaint = await Complaint.findByIdAndDelete(req.params.id);
 
     if (!complaint) {
-      return res.status(404).json({ message: "Complaint not found" });
+      return res.status(404).json({
+        message: "Complaint not found"
+      });
     }
 
-    res.json({ message: "Complaint deleted" });
+    return res.json({
+      message: "Complaint deleted"
+    });
 
   } catch (err) {
     console.error("Delete complaint error:", err);
-    res.status(500).json({ message: "Could not delete complaint" });
+    return res.status(500).json({
+      message: "Could not delete complaint"
+    });
   }
 });
 
@@ -170,11 +220,13 @@ router.get("/staff", async (req, res) => {
       .select("-password -passwordHash")
       .sort({ name: 1 });
 
-    res.json(staff);
+    return res.json(staff);
 
   } catch (err) {
     console.error("Fetch staff error:", err);
-    res.status(500).json({ message: "Could not load staff" });
+    return res.status(500).json({
+      message: "Could not load staff"
+    });
   }
 });
 
@@ -185,11 +237,13 @@ router.get("/users", async (req, res) => {
       .select("-password -passwordHash")
       .sort({ createdAt: -1 });
 
-    res.json(users);
+    return res.json(users);
 
   } catch (err) {
     console.error("Fetch users error:", err);
-    res.status(500).json({ message: "Could not load users" });
+    return res.status(500).json({
+      message: "Could not load users"
+    });
   }
 });
 
@@ -199,7 +253,9 @@ router.delete("/users/:id", async (req, res) => {
     const user = await User.findById(req.params.id);
 
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({
+        message: "User not found"
+      });
     }
 
     if (user.role === "admin") {
@@ -210,11 +266,15 @@ router.delete("/users/:id", async (req, res) => {
 
     await user.deleteOne();
 
-    res.json({ message: "User removed" });
+    return res.json({
+      message: "User removed"
+    });
 
   } catch (err) {
     console.error("Remove user error:", err);
-    res.status(500).json({ message: "Could not remove user" });
+    return res.status(500).json({
+      message: "Could not remove user"
+    });
   }
 });
 

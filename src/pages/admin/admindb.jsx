@@ -22,13 +22,6 @@ const FILTERS = [
   "resolved",
 ];
 
-const STATUS_TO_BACKEND = {
-  pending: "Pending",
-  assigned: "Assigned",
-  "in-progress": "In Progress",
-  resolved: "Resolved",
-};
-
 const STATUS_TO_FRONTEND = {
   Pending: "pending",
   Assigned: "assigned",
@@ -38,6 +31,7 @@ const STATUS_TO_FRONTEND = {
 
 export default function AdminDashboard() {
   console.log("ADMIN DASHBOARD COMPONENT LOADED");
+
   const { user, logout } = useAuth();
 
   const [tab, setTab] = useState("complaints");
@@ -52,6 +46,7 @@ export default function AdminDashboard() {
   // API request with authentication
   const request = useCallback(async (path, options = {}) => {
     console.log("ADMIN API URL:", `${API}${path}`);
+
     const token = localStorage.getItem("cc_token");
 
     const res = await fetch(`${API}${path}`, {
@@ -78,9 +73,8 @@ export default function AdminDashboard() {
     setError("");
 
     try {
-      const query = filter === "all"
-        ? ""
-        : `?status=${filter}`;
+      const query =
+        filter === "all" ? "" : `?status=${filter}`;
 
       const [s, c, st, u] = await Promise.all([
         request("/stats"),
@@ -93,7 +87,6 @@ export default function AdminDashboard() {
       setComplaints(c);
       setStaff(st);
       setUsers(u);
-
     } catch (err) {
       console.error("Admin dashboard error:", err);
       setError(err.message);
@@ -132,30 +125,6 @@ export default function AdminDashboard() {
 
       const newStats = await request("/stats");
       setStats(newStats);
-
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  // Change complaint status
-  const changeStatus = async (id, status) => {
-    try {
-      const backendStatus = STATUS_TO_BACKEND[status];
-
-      const updated = await request(
-        `/complaints/${id}/status`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ status: backendStatus }),
-        }
-      );
-
-      updateComplaint(updated);
-
-      const newStats = await request("/stats");
-      setStats(newStats);
-
     } catch (err) {
       setError(err.message);
     }
@@ -178,15 +147,14 @@ export default function AdminDashboard() {
 
       const newStats = await request("/stats");
       setStats(newStats);
-
     } catch (err) {
       setError(err.message);
     }
   };
 
-  // Remove user
+  // Remove staff or resident account
   const removeUser = async (id) => {
-    if (!window.confirm("Remove this account? This cannot be undone.")) {
+    if (!window.confirm("Remove this account?")) {
       return;
     }
 
@@ -195,17 +163,16 @@ export default function AdminDashboard() {
         method: "DELETE",
       });
 
-      setUsers((list) =>
+      setStaff((list) =>
         list.filter((u) => u._id !== id)
       );
 
-      setStaff((list) =>
+      setUsers((list) =>
         list.filter((u) => u._id !== id)
       );
 
       const newStats = await request("/stats");
       setStats(newStats);
-
     } catch (err) {
       setError(err.message);
     }
@@ -321,7 +288,6 @@ export default function AdminDashboard() {
       {/* Complaints */}
       {!loading && tab === "complaints" && (
         <section>
-
           <div className="ad-filters">
             {FILTERS.map((f) => (
               <button
@@ -331,7 +297,11 @@ export default function AdminDashboard() {
               >
                 {f === "all"
                   ? "All"
-                  : STATUS_LABELS[STATUS_TO_BACKEND[f]]}
+                  : STATUS_LABELS[
+                      Object.keys(STATUS_TO_FRONTEND).find(
+                        (key) => STATUS_TO_FRONTEND[key] === f
+                      )
+                    ]}
               </button>
             ))}
           </div>
@@ -341,10 +311,8 @@ export default function AdminDashboard() {
               No complaints match this filter.
             </p>
           ) : (
-
             <div className="ad-table-wrap">
               <table className="ad-table">
-
                 <thead>
                   <tr>
                     <th>Complaint</th>
@@ -358,9 +326,7 @@ export default function AdminDashboard() {
 
                 <tbody>
                   {complaints.map((c) => (
-
                     <tr key={c._id}>
-
                       <td>
                         <strong>{c.category}</strong>
 
@@ -403,23 +369,15 @@ export default function AdminDashboard() {
                         </select>
                       </td>
 
+                      {/* Read-only status */}
                       <td>
-                        <select
-                          className={`ad-select status-${STATUS_TO_FRONTEND[c.status] || "pending"}`}
-                          value={STATUS_TO_FRONTEND[c.status] || "pending"}
-                          onChange={(e) =>
-                            changeStatus(c._id, e.target.value)
-                          }
-                          aria-label={`Status of ${c.category}`}
+                        <span
+                          className={`status status-${
+                            STATUS_TO_FRONTEND[c.status] || "pending"
+                          }`}
                         >
-                          {FILTERS
-                            .filter((f) => f !== "all")
-                            .map((val) => (
-                              <option key={val} value={val}>
-                                {STATUS_LABELS[STATUS_TO_BACKEND[val]]}
-                              </option>
-                            ))}
-                        </select>
+                          {STATUS_LABELS[c.status] || c.status}
+                        </span>
                       </td>
 
                       <td>
@@ -430,17 +388,12 @@ export default function AdminDashboard() {
                           Delete
                         </button>
                       </td>
-
                     </tr>
-
                   ))}
                 </tbody>
-
               </table>
             </div>
-
           )}
-
         </section>
       )}
 
@@ -461,7 +414,6 @@ export default function AdminDashboard() {
           onRemove={removeUser}
         />
       )}
-
     </div>
   );
 }
@@ -477,7 +429,6 @@ function PeopleTable({ rows, empty, onRemove }) {
   return (
     <div className="ad-table-wrap">
       <table className="ad-table">
-
         <thead>
           <tr>
             <th>Name</th>
@@ -489,9 +440,7 @@ function PeopleTable({ rows, empty, onRemove }) {
 
         <tbody>
           {rows.map((u) => (
-
             <tr key={u._id}>
-
               <td>
                 <strong>{u.name}</strong>
               </td>
@@ -512,12 +461,9 @@ function PeopleTable({ rows, empty, onRemove }) {
                   Remove
                 </button>
               </td>
-
             </tr>
-
           ))}
         </tbody>
-
       </table>
     </div>
   );
