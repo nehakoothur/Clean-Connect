@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import "./admindashboard.css";
 
-const API = (import.meta.env.VITE_API_URL || "http://localhost:5000")
-  .replace(/\/$/, "");
+// Correct deployed Admin API URL
+const API = `${(
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "")}/api/admin`;
 
 const STATUS_LABELS = {
   Pending: "Pending",
@@ -44,11 +46,13 @@ export default function AdminDashboard() {
 
   // API request with authentication
   const request = useCallback(async (path, options = {}) => {
-    console.log("ADMIN API URL:", `${API}${path}`);
+    const url = `${API}${path}`;
+
+    console.log("ADMIN API URL:", url);
 
     const token = localStorage.getItem("cc_token");
 
-    const res = await fetch(`${API}${path}`, {
+    const res = await fetch(url, {
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -60,7 +64,7 @@ export default function AdminDashboard() {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      throw new Error(data.message || "Something went wrong");
+      throw new Error(data.message || `Request failed: ${res.status}`);
     }
 
     return data;
@@ -125,6 +129,7 @@ export default function AdminDashboard() {
       const newStats = await request("/stats");
       setStats(newStats);
     } catch (err) {
+      console.error("Assign complaint error:", err);
       setError(err.message);
     }
   };
@@ -147,6 +152,7 @@ export default function AdminDashboard() {
       const newStats = await request("/stats");
       setStats(newStats);
     } catch (err) {
+      console.error("Delete complaint error:", err);
       setError(err.message);
     }
   };
@@ -173,6 +179,7 @@ export default function AdminDashboard() {
       const newStats = await request("/stats");
       setStats(newStats);
     } catch (err) {
+      console.error("Remove user error:", err);
       setError(err.message);
     }
   };
@@ -368,7 +375,6 @@ export default function AdminDashboard() {
                         </select>
                       </td>
 
-                      {/* Read-only status */}
                       <td>
                         <span
                           className={`status status-${
