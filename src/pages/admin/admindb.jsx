@@ -3,9 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import "./AdminDashboard.css";
 
-const API = import.meta.env?.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL}/api/admin`
-  : "http://localhost:5000/api/admin";
+const API = (import.meta.env.VITE_API_URL || "http://localhost:5000")
+  .replace(/\/$/, "");
 
 const STATUS_LABELS = {
   Pending: "Pending",

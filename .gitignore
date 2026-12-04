@@ -1,5 +1,18 @@
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
 node_modules/
 backend/node_modules/
-.env
-backend/.env
+
+# Build files
+dist/
+backend/dist/
+
+# Logs
+*.log
+npm-debug.log*
 .vite/
